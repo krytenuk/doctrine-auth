@@ -18,6 +18,10 @@ return [
             // 'account' => ['max_requests' => 3],
             // 'ip' => ['max_requests' => 10],
         ],
+        'session' => [
+            // 'idle_timeout' => 1800, // <- Seconds a login lasts without a request to a protected page, 0 for no limit
+            // 'absolute_timeout' => 43200, // <- Seconds a login lasts however active the user is, 0 for no limit
+        ],
         'two_factor' => [
             // 'lifetime' => 300, // <- Seconds a user has to enter their code after their password
         ],

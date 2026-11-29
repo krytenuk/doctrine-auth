@@ -113,6 +113,10 @@ final class ConfigProvider
                 'account'  => ['max_requests' => 3],
                 'ip'       => ['max_requests' => 10],
             ],
+            'session' => [
+                'idle_timeout'     => 1800, // 30 minutes
+                'absolute_timeout' => 43200, // 12 hours
+            ],
             'two_factor' => [
                 'lifetime' => 300,
                 'methods'  => [],

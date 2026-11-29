@@ -20,6 +20,7 @@ use function is_string;
  * Lets mezzio-authentication's AuthenticationMiddleware recognise users logged in through SessionLogin.
  *
  * The user is loaded on every request, so disabling an account or changing its password ends its sessions straight away.
+ * Each request also checks the idle and absolute timeouts, and restarts the idle one.
  */
 final class SessionAuthentication implements AuthenticationInterface
 {
@@ -45,7 +46,7 @@ final class SessionAuthentication implements AuthenticationInterface
         }
 
         $id = $session->get(SessionLogin::SESSION_KEY);
-        if (! is_string($id)) {
+        if (! is_string($id) || ! $this->sessionLogin->isWithinTimeouts($session)) {
             return null;
         }
 
@@ -53,6 +54,8 @@ final class SessionAuthentication implements AuthenticationInterface
         if ($user === null || ! $this->users->isEnabled($user) || ! $this->sessionLogin->isCurrent($session, $user)) {
             return null;
         }
+
+        $this->sessionLogin->recordActivity($session);
 
         return ($this->userFactory)($this->users->getIdentity($user), $this->roles->getRoles($user), []);
     }

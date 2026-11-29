@@ -130,6 +130,51 @@ final class ContainerWiringTest extends TestCase
         self::assertInstanceOf(SessionLogin::class, $container->get(SessionLogin::class));
     }
 
+    public function testSessionTimeoutsComeFromTheConfig(): void
+    {
+        $session = static fn (int $loggedInAgo, int $lastSeenAgo): \Mezzio\Session\Session => new \Mezzio\Session\Session([
+            SessionLogin::LOGGED_IN_AT_KEY => time() - $loggedInAgo,
+            SessionLogin::LAST_SEEN_AT_KEY => time() - $lastSeenAgo,
+        ]);
+
+        $defaults = $this->container()->get(SessionLogin::class);
+        self::assertTrue($defaults->isWithinTimeouts($session(1700, 1700)));
+        self::assertFalse($defaults->isWithinTimeouts($session(1900, 1900)));
+        self::assertFalse($defaults->isWithinTimeouts($session(43300, 10)));
+
+        $configured = $this->container(['doctrine-auth' => ['session' => [
+            'idle_timeout'     => 60,
+            'absolute_timeout' => 0,
+        ]]])->get(SessionLogin::class);
+        self::assertFalse($configured->isWithinTimeouts($session(100, 90)));
+        self::assertTrue($configured->isWithinTimeouts($session(86400 * 30, 10)));
+    }
+
+    public function testSessionExpiredReachesConfiguredListeners(): void
+    {
+        $listener = new class {
+            public array $events = [];
+
+            public function __invoke(object $event): void
+            {
+                $this->events[] = $event;
+            }
+        };
+        $container = $this->container(['doctrine-auth' => ['listeners' => [
+            \FwsDoctrineAuth\Event\SessionExpired::class => ['test' => 'test-listener'],
+        ]]]);
+        $container->setService('test-listener', $listener);
+
+        $container->get(SessionLogin::class)->isWithinTimeouts(new \Mezzio\Session\Session([
+            SessionLogin::SESSION_KEY      => '7',
+            SessionLogin::LOGGED_IN_AT_KEY => time() - 3600,
+            SessionLogin::LAST_SEEN_AT_KEY => time() - 3600,
+        ]));
+
+        self::assertCount(1, $listener->events);
+        self::assertSame('7', $listener->events[0]->userId);
+    }
+
     public function testPasswordResetWorksThroughTheContainer(): void
     {
         $mailer    = new RecordingMailer();

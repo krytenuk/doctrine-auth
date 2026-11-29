@@ -80,6 +80,25 @@ if ($result->isSuccess()) {
 
 `SessionLogin` changes the session ID, as this has to happen at login. Call `$sessionLogin->logout($session)` to log out.
 
+Logins end after 30 minutes without a request to a protected page, and after 12 hours however active the user is. Change
+these with `doctrine-auth.session.idle_timeout` and `absolute_timeout`, in seconds, or set either to 0 to turn it off. Only
+the login ends: anything else your application keeps in the session stays. Requests to pages without
+`AuthenticationMiddleware` do not count as activity.
+
+When a login times out, the module dispatches `SessionExpired`, with the user's ID, the `SessionTimeout` that passed (`Idle`
+or `Absolute`), and the session. The login has already gone from the session, so a listener can leave a message there for
+your login page:
+
+```php
+public function __invoke(SessionExpired $event): void
+{
+    $event->session->set('logged_out_reason', $event->timeout === SessionTimeout::Idle ? 'inactivity' : 'expired');
+}
+```
+
+These are separate from how long your session persistence keeps the session and its cookie. Make those last at least as long
+as the absolute timeout, or sessions will end sooner than you expect.
+
 Two factor authentication
 -------------------------
 
@@ -192,7 +211,7 @@ Events
 ------
 
 The module dispatches `LoginSucceeded`, `LoginFailed`, `LoginThrottled`, `TwoFactorFailed`, `PasswordResetRequested`,
-`PasswordResetDeliveryFailed` and `PasswordChanged`. Add listeners to the config, as callable services:
+`PasswordResetDeliveryFailed`, `PasswordChanged` and `SessionExpired`. Add listeners to the config, as callable services:
 
 ```php
 'doctrine-auth' => [
