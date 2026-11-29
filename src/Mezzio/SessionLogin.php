@@ -75,6 +75,15 @@ final class SessionLogin
     }
 
     /**
+     * Whether the session holds a login within its timeouts. It does not load the user, so a disabled account or changed
+     * password is only noticed by SessionAuthentication.
+     */
+    public function isLoggedIn(SessionInterface $session): bool
+    {
+        return is_string($session->get(self::SESSION_KEY)) && $this->isWithinTimeouts($session);
+    }
+
+    /**
      * Whether the login is within its idle and absolute timeouts. If it is not, the login ends, leaving the rest of the
      * session alone, and SessionExpired is dispatched. A session logged in without the timestamps counts as timed out,
      * without the event, as there is no telling how long it has been.

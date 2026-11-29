@@ -190,4 +190,16 @@ final class TwoFactorLoginTest extends TestCase
 
         self::assertNull($this->twoFactor->pendingUser($session));
     }
+
+    public function testTheRememberMeChoiceComesBackAfterTheCode(): void
+    {
+        $session = $this->twoFactor->begin(new Session([]), $this->user, true);
+
+        self::assertTrue($this->twoFactor->verify($session, 'app', '123456', self::IP)->rememberMe);
+    }
+
+    public function testRememberMeIsOffUnlessAskedFor(): void
+    {
+        self::assertFalse($this->twoFactor->verify($this->pendingSession(), 'app', '123456', self::IP)->rememberMe);
+    }
 }

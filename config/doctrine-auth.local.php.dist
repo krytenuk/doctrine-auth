@@ -22,6 +22,11 @@ return [
             // 'idle_timeout' => 1800, // <- Seconds a login lasts without a request to a protected page, 0 for no limit
             // 'absolute_timeout' => 43200, // <- Seconds a login lasts however active the user is, 0 for no limit
         ],
+        'remember_me' => [
+            // 'lifetime' => 2592000, // <- Seconds a remember me cookie lasts since it was last used
+            // Secure needs HTTPS. Turn it off only for local development over plain HTTP
+            // 'cookie' => ['name' => 'fws_remember_me', 'path' => '/', 'domain' => null, 'secure' => true, 'same_site' => 'Lax'],
+        ],
         'two_factor' => [
             // 'lifetime' => 300, // <- Seconds a user has to enter their code after their password
         ],

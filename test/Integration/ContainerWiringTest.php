@@ -87,6 +87,7 @@ final class ContainerWiringTest extends TestCase
             $entityManager->getClassMetadata(FailedLoginAttemptsLog::class),
             $entityManager->getClassMetadata(\FwsDoctrineAuth\Entity\IpBlocked::class),
             $entityManager->getClassMetadata(\FwsDoctrineAuth\Entity\PasswordReminder::class),
+            $entityManager->getClassMetadata(\FwsDoctrineAuth\Entity\RememberMeToken::class),
         ]);
 
         return $entityManager;
@@ -128,6 +129,44 @@ final class ContainerWiringTest extends TestCase
 
         self::assertInstanceOf(SessionAuthentication::class, $container->get(AuthenticationInterface::class));
         self::assertInstanceOf(SessionLogin::class, $container->get(SessionLogin::class));
+        self::assertInstanceOf(
+            \FwsDoctrineAuth\Mezzio\RememberMeMiddleware::class,
+            $container->get(\FwsDoctrineAuth\Mezzio\RememberMeMiddleware::class)
+        );
+    }
+
+    public function testRememberMeWorksThroughTheContainer(): void
+    {
+        $container     = $this->container(['doctrine-auth' => ['remember_me' => ['cookie' => ['name' => 'keep']]]]);
+        $entityManager = $this->createSchema($container);
+        $user          = new User('a@example.com', password_hash('correct', PASSWORD_BCRYPT, ['cost' => 4]));
+        $entityManager->persist($user);
+        $entityManager->flush();
+
+        $header = $container->get(\FwsDoctrineAuth\Mezzio\RememberMe::class)
+            ->remember(new \Laminas\Diactoros\Response(), $user)
+            ->getHeaderLine('Set-Cookie');
+        self::assertMatchesRegularExpression('/^keep=([0-9a-f.]+);/', $header);
+        preg_match('/^keep=([0-9a-f.]+);/', $header, $matches);
+
+        $request = (new \Laminas\Diactoros\ServerRequest())
+            ->withCookieParams(['keep' => $matches[1]])
+            ->withAttribute(\Mezzio\Session\SessionMiddleware::SESSION_ATTRIBUTE, new \Mezzio\Session\Session([]));
+        $handler = new class implements \Psr\Http\Server\RequestHandlerInterface {
+            public ?\Psr\Http\Message\ServerRequestInterface $request = null;
+
+            public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
+            {
+                $this->request = $request;
+
+                return new \Laminas\Diactoros\Response();
+            }
+        };
+
+        $container->get(\FwsDoctrineAuth\Mezzio\RememberMeMiddleware::class)->process($request, $handler);
+
+        $user = $container->get(AuthenticationInterface::class)->authenticate($handler->request);
+        self::assertSame('a@example.com', $user?->getIdentity());
     }
 
     public function testSessionTimeoutsComeFromTheConfig(): void

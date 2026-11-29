@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "28e30669037fbe64cbf09fdf3de94e5b",
+    "content-hash": "391bb0a24d63a31308b16d735630b3c5",
     "packages": [
         {
             "name": "dflydev/fig-cookies",

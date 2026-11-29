@@ -99,6 +99,54 @@ public function __invoke(SessionExpired $event): void
 These are separate from how long your session persistence keeps the session and its cookie. Make those last at least as long
 as the absolute timeout, or sessions will end sooner than you expect.
 
+Remember me
+-----------
+
+Pipe `FwsDoctrineAuth\Mezzio\RememberMeMiddleware` straight after `SessionMiddleware`, so that it runs before your routes:
+
+```php
+$app->pipe(SessionMiddleware::class);
+$app->pipe(RememberMeMiddleware::class);
+```
+
+When the user ticks "remember me", add the cookie to the response after logging them in, and remove it at logout:
+
+```php
+// Logging in
+$session  = $sessionLogin->login($session, $result->user);
+$response = $rememberMe->remember($response, $result->user);
+
+// Logging out
+$sessionLogin->logout($session);
+$response = $rememberMe->forget($request, $response);
+```
+
+When a remembered user arrives without a logged-in session, including after a timeout, the middleware logs them in and
+dispatches `RememberMeUsed`. Logging in clears the session, as it always does.
+
+- **Cookies last 30 days** since they were last used. Change this with `doctrine-auth.remember_me.lifetime`, in seconds.
+- **Each use replaces the token,** so a copied cookie stops working once either copy is used. Only a hash of the token is
+  stored, so a database leak gives nobody a working cookie.
+- **Changing the password or disabling the account** stops the user's cookies working. If a logged-in user changes their own
+  password and had asked to be remembered, call `remember()` again.
+- **`$rememberMe->forgetEverywhere($user)`** stops their cookies working on every device, for a "log out everywhere" button.
+  Sessions that are already logged in carry on until they end.
+- **The cookie is Secure,** so it is only sent over HTTPS. Set `doctrine-auth.remember_me.cookie.secure` to false for local
+  development over plain HTTP, never in production. The cookie's name, path, domain and SameSite can be changed there too.
+
+With two factor authentication, issue the cookie only once the code is right. Pass the user's choice to `begin()`, and it
+comes back on the result:
+
+```php
+$session = $twoFactorLogin->begin($session, $result->user, rememberMe: $rememberTicked);
+
+// Later
+$result = $twoFactorLogin->verify($session, $method, $code, $clientIpAddress);
+if ($result->isSuccess() && $result->rememberMe) {
+    $response = $rememberMe->remember($response, $result->user);
+}
+```
+
 Two factor authentication
 -------------------------
 
@@ -211,7 +259,7 @@ Events
 ------
 
 The module dispatches `LoginSucceeded`, `LoginFailed`, `LoginThrottled`, `TwoFactorFailed`, `PasswordResetRequested`,
-`PasswordResetDeliveryFailed`, `PasswordChanged` and `SessionExpired`. Add listeners to the config, as callable services:
+`PasswordResetDeliveryFailed`, `PasswordChanged`, `SessionExpired` and `RememberMeUsed`. Add listeners to the config, as callable services:
 
 ```php
 'doctrine-auth' => [
@@ -233,6 +281,7 @@ Each of these has an alias in the container that you can point at your own class
 | `Password\PasswordHasherInterface` | PHP's `password_hash()` |
 | `Throttle\LoginThrottleInterface` | The limits above, stored with Doctrine |
 | `PasswordReset\PasswordResetStoreInterface` | Reset tokens, stored with Doctrine |
+| `RememberMe\RememberMeStoreInterface` | Remember me tokens, stored with Doctrine |
 | `TwoFactor\TwoFactorPolicyInterface` | Requires two factor authentication from users who have set a method up |
 | `Mezzio\RolesProviderInterface` | No roles |
 

@@ -48,16 +48,19 @@ final class TwoFactorLogin
     /**
      * Call this when LoginResult::requiresTwoFactor() is true. The session ID changes, as it does at login.
      *
+     * @param bool $rememberMe Whether the user asked to be remembered. TwoFactorResult::$rememberMe hands it back once
+     *                         they have entered their code
      * @return SessionInterface The session to use from now on. See SessionLogin::login()
      */
-    public function begin(SessionInterface $session, object $user): SessionInterface
+    public function begin(SessionInterface $session, object $user, bool $rememberMe = false): SessionInterface
     {
         $session->clear();
         $session = $session->regenerate();
         $session->set(self::SESSION_KEY, [
-            'user_id'    => $this->users->getId($user),
-            'credential' => $this->sessionLogin->credentialFingerprint($user),
-            'started_at' => $this->clock->now()->getTimestamp(),
+            'user_id'     => $this->users->getId($user),
+            'credential'  => $this->sessionLogin->credentialFingerprint($user),
+            'started_at'  => $this->clock->now()->getTimestamp(),
+            'remember_me' => $rememberMe,
         ]);
 
         return $session;
@@ -161,11 +164,12 @@ final class TwoFactorLogin
             return TwoFactorResult::invalidCode();
         }
 
+        $rememberMe = ($session->get(self::SESSION_KEY)['remember_me'] ?? false) === true;
         $this->throttle->clear($identity);
         $session = $this->sessionLogin->login($session, $user);
         $this->events->dispatch(new LoginSucceeded($user, $userId, $ipAddress));
 
-        return TwoFactorResult::success($user, $session);
+        return TwoFactorResult::success($user, $session, $rememberMe);
     }
 
     private function isCorrect(object $user, string $method, string $code): bool

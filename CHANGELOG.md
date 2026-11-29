@@ -199,3 +199,4 @@ Rewritten password reset with random single use tokens stored as hashes, and lim
 Fixed password reset revealing which accounts exist, and password changes leaving sessions logged in
 Added a framework for two factor authentication methods, which are separate packages, with wrong codes counted as failed logins
 Added idle and absolute timeouts for logins, 30 minutes and 12 hours by default, and a SessionExpired event when one ends
+Added remember me, with single use tokens stored as hashes and replaced on each use
